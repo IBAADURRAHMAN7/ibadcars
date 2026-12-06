@@ -1,0 +1,33 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // An admin is any signed-in user with a document at /admins/{uid}.
+    // Create those documents by hand in the Firebase console.
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidCar() {
+      let d = request.resource.data;
+      return d.make is string && d.make.size() > 0
+        && d.model is string && d.model.size() > 0
+        && d.year is int
+        && d.status in ['available', 'reserved', 'sold']
+        && d.images is list && d.images.size() <= 30;
+    }
+
+    match /cars/{carId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidCar();
+      allow delete: if isAdmin();
+    }
+
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}
